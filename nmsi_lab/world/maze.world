@@ -1,0 +1,43 @@
+# maze.world — labirynt treningowy
+include "include/maze_robot.inc"
+
+resolution 0.001
+interval_sim 100
+
+define floorplan model
+(
+  color "gray"
+  boundary 0
+  gui_nose 1
+  gui_grid 0
+  gui_move 0
+  gui_outline 0
+  gripper_return 0
+  fiducial_return 0
+)
+
+window
+(
+  size [ 600 600 ]
+  rotate [ 0 0 ]
+  center [ 0 0 ]
+  scale 170
+  show_data 1
+  show_clock 1
+)
+
+floorplan
+(
+  name "maze"
+  size [3.0 3.0 0.5]
+  pose [0 0 0 0]
+  bitmap "bitmaps/maze.png"
+)
+
+pioneer3dx
+(
+  name "robot_0"
+  pose [-0.7 -1.2 0 90]
+
+  fancysicklaser(color "blue")
+)
