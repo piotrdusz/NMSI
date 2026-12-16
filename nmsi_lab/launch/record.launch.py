@@ -17,8 +17,8 @@ def generate_launch_description():
             'world', default_value='maze',
             description='World name: maze (training) or maze_val (validation)'),
         DeclareLaunchArgument(
-            'output_file', default_value='dane.csv',
-            description='CSV file the data is appended to (relative to the current directory)'),
+            'output_file', default_value='',
+            description='CSV file to write (empty: new dane_<date>_<time>.csv in the current directory)'),
         simulation,
         Node(
             package='nmsi_lab',

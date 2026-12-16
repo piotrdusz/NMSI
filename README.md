@@ -39,7 +39,7 @@ colcon build --packages-select nmsi_lab && source install/setup.bash
 Nagrywanie danych (dwa terminale):
 
 ```bash
-# terminal 1: symulacja + zapis danych do dane.csv (w bieżącym katalogu)
+# terminal 1: symulacja + zapis danych do nowego pliku dane_<data>_<godzina>.csv (w bieżącym katalogu)
 ros2 launch nmsi_lab record.launch.py
 # terminal 2: sterowanie z klawiatury
 ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p speed:=0.1 -p turn:=0.25
@@ -53,35 +53,39 @@ ros2 launch nmsi_lab solve.launch.py world:=maze_val      # labirynt walidacyjny
 ros2 launch nmsi_lab solve.launch.py model:=/sciezka/do/modelu.keras
 ```
 
-Argument `model` (domyślnie `maze_solver.keras`) jest ścieżką względną do bieżącego katalogu lub bezwzględną. Argument `output_file` w `record.launch.py` (domyślnie `dane.csv`) działa tak samo. Po zmianie `run_cnn.py` zbuduj pakiet ponownie.
+Argument `model` (domyślnie `maze_solver.keras`) jest ścieżką względną do bieżącego katalogu lub bezwzględną. Argument `output_file` w `record.launch.py` pozwala wskazać własną nazwę pliku; domyślnie każde uruchomienie tworzy nowy plik `dane_RRRR-MM-DD_GG-MM-SS.csv`. Po zmianie `run_cnn.py` zbuduj pakiet ponownie.
 
 ## 2. Punktacja i zasady
 
 ### 2.1. Punktacja
 
-| Efekt | Punkty |
-|-------|--------|
-| Rozwiązanie nie działa i zupełnie nie ma sensu | 0 |
-| Robot przejeżdża labirynt treningowy (`maze`) w symulacji | 5 |
-| Robot przejeżdża labirynt walidacyjny (`maze_val`) w symulacji | 7 |
-| Rzeczywisty robot przejeżdża labirynt | 10 |
+| Etap | Punkty |
+|------|--------|
+| Zebranie danych | 1 |
+| Przygotowanie i nauczenie sieci (nawet jeśli robot nie przejedzie labiryntu) | 1 |
+| Robot przejeżdża labirynt treningowy (`maze`) w symulacji | + 3 |
+| Robot przejeżdża labirynt walidacyjny (`maze_val`) w symulacji | + 2 |
+| Rzeczywisty robot przejeżdża labirynt | + 3 |
+| **Razem** | **10** |
 | Bonus: użycie transfer learningu | + 1 |
-| Bonus: najszybszy przejazd labiryntu w swojej podgrupie | + 1 |
+| Bonus: porównanie z siecią `Conv1D`, która dostaje bezpośrednio dane z lidaru (sekcja 6.1) | + 1 |
 
-Nie trzeba pisać sprawozdania. Pracę należy przesłać przez platformę **LeON**, w zadaniu, które zostanie tam utworzone. Prześlij pliki źródłowe (bez `build`, `install`, `log`), **plik z nauczonym modelem** (`maze_solver.keras`) oraz notebook (lub skrypt), w którym uczyłeś sieć.
+Punkty za przejazdy się sumują (przejazd labiryntu walidacyjnego zakłada, że działa też treningowy).
+
+Nie trzeba pisać sprawozdania. Pracę należy przesłać przez platformę **LeON**, w zadaniu, które zostanie tam utworzone. Prześlij pliki źródłowe (bez `build`, `install`, `log`), **plik z nauczonym modelem** (`maze_solver.keras`), notebook (lub skrypt), w którym uczyłeś sieć, oraz **zebrane dane** (`dane_*.csv`, których użyłeś do uczenia). W przypadku bonusu z `Conv1D` dołącz także drugi model i krótkie porównanie wyników.
 
 - Termin: **29 stycznia**.
 - Po tym terminie: zero punktów.
 
 ### 2.2. Samodzielność pracy
 
-> **Zadanie jest zespołowe (do dwóch osób w zespole), ale każdy zespół musi wykonać je SAMODZIELNIE** — bez pomagania sobie między zespołami.
+> **Zadanie trzeba wykonać samodzielnie.** Jedyny wyjątek: **na własną odpowiedzialność** możesz wymieniać się z innymi zebranymi danymi (plikami `dane_*.csv`), pod warunkiem że **sam też zebrałeś** swoje dane. Nie ma gwarancji, że ktoś inny zebrał je prawidłowo (dane niezrównoważone, ze sprzecznymi poleceniami lub z błędami będą pogarszać Twoją sieć), więc jeśli z nich korzystasz, robisz to na własne ryzyko.
 >
 > Wolno korzystać z: własnej wiedzy, materiałów z wykładu (si9) i przygotowanych przez prowadzącego (w tym tej instrukcji i pseudokodu), dokumentacji Keras / TensorFlow / ROS 2, a także z internetu w rozsądny i uczciwy sposób.
 >
-> Nie wolno korzystać z: gotowych nauczonych sieci dostępnych w bibliotece TensorFlow (z wyjątkiem zadania bonusowego z transfer learningiem), gotowych fragmentów kodu z internetu, kodu innych osób ani **kodu wygenerowanego przez modele językowe (LLM) i inne narzędzia AI**.
+> Nie wolno korzystać z: gotowych nauczonych sieci dostępnych w bibliotece TensorFlow (z wyjątkiem zadania bonusowego z transfer learningiem), gotowych fragmentów kodu z internetu, kodu innych osób (poza wymienionymi danymi) ani **kodu wygenerowanego przez modele językowe (LLM) i inne narzędzia AI**.
 >
-> Praca niesamodzielna oznacza nie tylko zero punktów z tego zadania, ale też automatyczne wyzerowanie całych ćwiczeń i brak zaliczenia przedmiotu.
+> Wykrycie pracy wykonanej niesamodzielnie skutkuje wyzerowaniem punktów za zadanie i utratą punktów bonusowych oraz odjęciem jednego punktu od każdego z pozostałych zadań.
 
 W razie wątpliwości, czy coś jest dozwolone, **zapytaj prowadzącego zanim to wykorzystasz**.
 
@@ -174,7 +178,7 @@ Sieć konwolucyjna oczekuje obrazu, a lidar daje wektor 360 odległości. Trzeba
 
 ## 5. Generowanie danych
 
-Uruchom `record.launch.py` oraz sterowanie z klawiatury (sekcja 1). Dane są **dopisywane** do pliku `dane.csv` (stary plik trzeba usunąć ręcznie). Każdy wiersz ma 362 wartości: 360 odległości z lidaru oraz prędkość liniową i kątową z ostatniego polecenia. Zapisywane są tylko polecenia z niezerową prędkością.
+Uruchom `record.launch.py` oraz sterowanie z klawiatury (sekcja 1). **Każde uruchomienie `record.launch.py` zapisuje dane do nowego pliku** `dane_RRRR-MM-DD_GG-MM-SS.csv` (plik powstaje przy pierwszym zapisanym wierszu). Dzięki temu zły przejazd można łatwo odrzucić (usuń lub zmień nazwę pliku), a dobre dane złączyć w jeden zbiór — w notebooku robi to wczytanie wszystkich plików `dane_*.csv`. Każdy wiersz ma 362 wartości: 360 odległości z lidaru oraz prędkość liniową i kątową z ostatniego polecenia. Zapisywane są tylko polecenia z niezerową prędkością.
 
 Sterowanie (okno terminala z `teleop_twist_keyboard` musi być aktywne):
 
@@ -183,6 +187,8 @@ Sterowanie (okno terminala z `teleop_twist_keyboard` musi być aktywne):
 - `l` — skręcaj w prawo,
 - `,` — jedź do tyłu (lepiej nie używać),
 - `k` — stop.
+
+> **Ważne: trzymaj wciśnięty klawisz ruchu.** Dane są zapisywane tylko wtedy, gdy klawisz jest wciśnięty (to wtedy `teleop_twist_keyboard` wysyła polecenia). Robot po puszczeniu klawisza jedzie jeszcze przez chwilę, ale w tym czasie nic się nie zapisuje. Jeśli często puszczasz klawisz, tracisz więc część danych, a ich rozkład może się zaburzyć (np. zapisane zostaną głównie momenty początku ruchu). W miarę możliwości trzymaj cały czas wciśnięty klawisz odpowiadający ruchowi, który chcesz zarejestrować (`i`, `j` lub `l`), a zmieniaj go tylko wtedy, gdy zmienia się sytuacja.
 
 Dodatkowo, w oknie symulatora Stage można przesuwać robota myszką, obracać go z przytrzymanym klawiszem Ctrl, a symulację zatrzymać przez *Run → Pause* — przydatne do ustawiania robota w różnych miejscach labiryntu.
 
@@ -210,7 +216,18 @@ Conv2D -> (Conv2D) -> MaxPooling2D -> Conv2D -> (Conv2D) -> MaxPooling2D -> ... 
 
 Zapis modelu: `model.save('maze_solver.keras')`. Szablon notebooka: `nmsi_lab/example/trenowanie_szablon.ipynb`.
 
-### Środowisko
+### 6.1. Bonus: porównanie z siecią Conv1D
+
+Lidar daje 360 liczb ułożonych w ciąg, więc zamiast zamieniać skan na obraz, można go potraktować jak sygnał jednowymiarowy i podać **bezpośrednio** na wejście sieci z warstwami `Conv1D`. W bonusie nauczysz taką sieć na **tych samych danych** i porównasz ją z siecią dwuwymiarową:
+
+- wejście: wektor o kształcie `(360, 1)` (odległości, ewentualnie przeskalowane, z obsługą `inf`/`NaN`),
+- architektura: `Conv1D` → `MaxPooling1D` → … → `Flatten` → `Dense` → `Dense(2)`,
+- porównaj błąd na zbiorze walidacyjnym, liczbę parametrów, czas uczenia i — przede wszystkim — zachowanie robota w `maze` i `maze_val`,
+- napisz krótko (np. w notebooku), co wyszło lepiej i dlaczego. Zwróć uwagę, że skan jest cykliczny (pomiar 359 sąsiaduje z 0), a przy obrazie 2D informacja o położeniu ścian jest zakodowana inaczej niż przy kolejnych kątach.
+
+Do jazdy tym modelem potrzebna jest oczywiście inna wersja `preprocessing` w `run_cnn.py`.
+
+### 6.2. Środowisko
 
 Do jazdy w symulacji potrzebne są jednocześnie ROS 2 i TensorFlow/Keras. Najprościej użyć wirtualnego środowiska, które widzi pakiety ROS-a:
 
@@ -240,7 +257,7 @@ Robot **rzeczywisty**: nazwy tematów lidaru i prędkości mogą się różnić 
 
 | Scenariusz | Oczekiwany rezultat |
 |------------|---------------------|
-| `dane.csv` | 362 kolumny; histogram poleceń jest rozsądnie zrównoważony |
+| pliki `dane_*.csv` | 362 kolumny; histogram poleceń jest rozsądnie zrównoważony |
 | obraz z `preprocessing` | ściany labiryntu są widoczne, obraz zmienia się wraz z ruchem robota |
 | uczenie | błąd uczący i walidacyjny maleją; brak dużej różnicy między nimi |
 | `solve.launch.py` w `maze` | robot dojeżdża do wyjścia bez kolizji |
@@ -260,6 +277,5 @@ Zalecana kolejność pracy: najpierw zbierz niewielki zestaw danych i sprawdź c
   - transfer learning: <https://keras.io/guides/transfer_learning/>
 - Tutoriale Keras: <https://keras.io/guides/> — jeśli nie miałeś jeszcze do czynienia z Kerasem, zrób „The Functional API", „The Sequential model" i „Training & evaluation with the built-in methods"
 - Artykuł wprowadzający do sieci konwolucyjnych: <https://arxiv.org/pdf/1511.08458.pdf>
-- Sieci konwolucyjne w formie bloga: <https://towardsdatascience.com/a-comprehensive-guide-to-convolutional-neural-networks-the-eli5-way-3bd2b1164a53>
 - Google Colab: <https://research.google.com/colaboratory/faq.html>
 - ROS 2 — tematy: <https://docs.ros.org/en/jazzy/Tutorials/Beginner-CLI-Tools/Understanding-ROS2-Topics/Understanding-ROS2-Topics.html>
