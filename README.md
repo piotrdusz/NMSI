@@ -30,9 +30,10 @@ Labirynty mają wymiary 3 m × 3 m (komórki 0,5 m). W ścianie zewnętrznej ka�
 | `maze` (treningowy) | dolny otwór, robot zwrócony „do góry" | otwór w lewej ścianie, w górnym rzędzie |
 | `maze_val` (walidacyjny) | otwór w prawej ścianie, robot zwrócony w lewo | otwór w górnej ścianie |
 
-Budowanie (w katalogu głównym przestrzeni roboczej):
+Zakładamy zainstalowany ROS 2 Lyrical. Budowanie (w katalogu głównym przestrzeni roboczej):
 
 ```bash
+source /opt/ros/lyrical/setup.bash
 colcon build --packages-select nmsi_lab && source install/setup.bash
 ```
 
@@ -212,7 +213,7 @@ Conv2D -> (Conv2D) -> MaxPooling2D -> Conv2D -> (Conv2D) -> MaxPooling2D -> ... 
 - Dobre praktyki: dopasowanie liczby filtrów i warstw do niewielkiego obrazu, `Dropout` między warstwami `Dense`, wydzielenie zbioru walidacyjnego (szablon notebooka robi to za Ciebie) i obserwowanie krzywych uczenia.
 - Wartości prędkości są niewielkie (np. 0,1 m/s i 0,25 rad/s) i przyjmują tylko kilka wartości — zastanów się, czy nie warto ich przeskalować na etapie uczenia i przeskalować z powrotem podczas jazdy (pamiętaj wtedy o odpowiedniej zmianie w `run_cnn.py`).
 - **Augmentacja danych.** Dane można zwiększyć, nie nagrywając nic nowego. Przykład: lustrzane odbicie skanu względem osi robota odpowiada sytuacji „jak w lustrzanym labiryncie" — wymaga odbicia obrazu i zmiany znaku prędkości kątowej. Sprawdź, jak wygląda to odbicie w Twojej konwencji kątów, zanim go użyjesz.
-- Możesz uczyć na własnym komputerze albo w [Google Colab](https://research.google.com/colaboratory/faq.html) (szybsze uczenie, wygodne dla większych sieci).
+- Możesz uczyć na GPU własnego komputera albo w [Google Colab](https://research.google.com/colaboratory/faq.html). W Colabie wybierz akcelerator GPU w ustawieniach środowiska wykonawczego i sprawdź jego dostępność (sekcja 6.2).
 
 Zapis modelu: `model.save('maze_solver.keras')`. Szablon notebooka: `nmsi_lab/example/trenowanie_szablon.ipynb`.
 
@@ -229,19 +230,33 @@ Do jazdy tym modelem potrzebna jest oczywiście inna wersja `preprocessing` w `r
 
 ### 6.2. Środowisko
 
-Do jazdy w symulacji potrzebne są jednocześnie ROS 2 i TensorFlow/Keras. Najprościej użyć wirtualnego środowiska, które widzi pakiety ROS-a:
+Do jazdy w symulacji potrzebne są jednocześnie ROS 2 i TensorFlow/Keras. Instrukcja poniżej zakłada ROS 2 Lyrical na Ubuntu 26.04, z systemowym Pythonem 3.14. Utwórz nowe środowisko wirtualne, które widzi pakiety ROS-a (polecenia wykonuj w katalogu głównym przestrzeni roboczej):
 
 ```bash
-python3 -m venv --system-site-packages ~/nmsi_venv
-source ~/nmsi_venv/bin/activate
-pip install -r src/NMSI/nmsi_lab/example/requirements.txt
-source /opt/ros/jazzy/setup.bash && source install/setup.bash
+python3 -m venv --system-site-packages ~/nmsi_tf222_venv
+source ~/nmsi_tf222_venv/bin/activate
+python -m pip install -r src/NMSI/nmsi_lab/example/requirements.txt
+source /opt/ros/lyrical/setup.bash && source install/setup.bash
+python -c "import rclpy, tensorflow as tf; print('ROS i TensorFlow:', tf.__version__)"
 ```
 
-Środowisko należy aktywować przed `ros2 launch`. Uwagi:
+W każdym terminalu używanym do przejazdu aktywuj środowisko wirtualne i wczytaj konfigurację ROS-a oraz przestrzeni roboczej przed `ros2 launch`. Plik instaluje lokalnie TensorFlow 2.22.0 z bibliotekami CUDA potrzebnymi do uczenia na obsługiwanej karcie NVIDIA; wymagany jest również odpowiedni sterownik NVIDIA. Szczegóły wymagań i diagnostykę znajdziesz w [instrukcji instalacji TensorFlow](https://www.tensorflow.org/install/pip).
 
-- W `requirements.txt` wymuszono `numpy<2`, bo pakiety systemowe (ROS, SciPy, Matplotlib) są zbudowane dla NumPy 1.x; z nowszym NumPy pojawiają się błędy ładowania. Wersje TensorFlow i Keras muszą do siebie pasować — plik zawiera sprawdzony zestaw.
-- Model zapisany przez inną wersję Keras (np. nowszą w Colabie) może nie dać się wczytać. Sprawdź `keras.__version__` po obu stronach i ujednolić wersje (np. `pip install tensorflow-cpu==2.18.1 keras==3.8.0` także w Colabie).
+W Colabie ucz sieć z TensorFlow **2.21.0** i wybierz GPU jako akcelerator środowiska wykonawczego. Jeśli wersja TensorFlow w Colabie jest inna, wykonaj w komórce `!pip install tensorflow==2.21.0` i uruchom ponownie środowisko wykonawcze. TensorFlow 2.21.0 wymaga tam Pythona w obsługiwanej wersji (np. 3.12 lub 3.13). Nie instaluj w Colabie lokalnego pliku `requirements.txt`, który jest przeznaczony dla ROS-a Lyrical.
+
+Przed uczeniem sprawdź wersje i dostępność GPU, lokalnie w aktywowanym środowisku lub w komórce notebooka w Colabie:
+
+```python
+import tensorflow as tf
+print("TensorFlow:", tf.__version__, "Keras:", tf.keras.__version__)
+print("GPU:", tf.config.list_physical_devices('GPU'))
+```
+
+Jeśli lista GPU jest pusta, uczenie będzie odbywać się na CPU. Sprawdź wybór akceleratora w Colabie albo sterownik i instalację TensorFlow na własnym komputerze.
+
+- TensorFlow 2.21.0 nie ma gotowego pakietu dla Pythona 3.14, dlatego na komputerze z ROS-em używamy wersji 2.22.0. Nie wybieraj innej wersji Pythona dla środowiska ROS-a: moduły binarne ROS-a muszą być zgodne z używanym interpreterem. NumPy w lokalnym środowisku ograniczono do wersji 2.x, zgodnie ze środowiskiem Ubuntu 26.04.
+- Sprawdź wersje TensorFlow i Keras zarówno w Colabie, jak i na komputerze z ROS-em. Keras jest dobierany jako zależność TensorFlow; jeśli wczytanie modelu sprawia problemy, sprawdź zgodność jego wersji w obu środowiskach i przetestuj zapis oraz wczytanie modelu przed długim uczeniem.
+- Model wyuczony na GPU można wczytać i uruchomić na CPU, o ile jego operacje są obsługiwane przez środowisko CPU. Aby wymusić CPU podczas przejazdu, uruchom np. `CUDA_VISIBLE_DEVICES=-1 ros2 launch nmsi_lab solve.launch.py`. Działanie może być wolniejsze.
 
 ## 7. Przejazd labiryntu
 
@@ -278,4 +293,4 @@ Zalecana kolejność pracy: najpierw zbierz niewielki zestaw danych i sprawdź c
 - Tutoriale Keras: <https://keras.io/guides/> — jeśli nie miałeś jeszcze do czynienia z Kerasem, zrób „The Functional API", „The Sequential model" i „Training & evaluation with the built-in methods"
 - Artykuł wprowadzający do sieci konwolucyjnych: <https://arxiv.org/pdf/1511.08458.pdf>
 - Google Colab: <https://research.google.com/colaboratory/faq.html>
-- ROS 2 — tematy: <https://docs.ros.org/en/jazzy/Tutorials/Beginner-CLI-Tools/Understanding-ROS2-Topics/Understanding-ROS2-Topics.html>
+- ROS 2 — tematy: <https://docs.ros.org/en/rolling/ROS-Framework/interfaces/topics/Understanding-ROS2-Topics/Understanding-ROS2-Topics.html>
